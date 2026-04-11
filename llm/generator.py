@@ -31,9 +31,6 @@ AVAILABLE_MODELS = {
     # Install: curl -fsSL https://ollama.com/install.sh | sh
     # Pull model: ollama pull qwen2.5-coder:1.5b
     "ollama/qwen2.5-coder:1.5b": ("Qwen 2.5 Coder 1.5B (Local/Experimental)", "Qwen-Local"),
-    "ollama/gemma3": ("Gemma 3 (Local/Experimental)", "Gemma3-Local"),
-    "ollama/gemma4:latest": ("Gemma 4 (Local/Experimental)", "Gemma4-Local"),
-    "ollama/gemma4:31b": ("Gemma 4 31B (Local)", "Gemma4-31B"),
 }
 
 # Ollama endpoint (can override via env)
@@ -208,14 +205,14 @@ class LLMGenerator:
 
     def _stream_ollama(self, prompt: str, max_tokens: int,
                        temperature: float, stop: list) -> Generator[str, None, None]:
-        """Stream from local Ollama server using the chat API."""
+        """Stream from local Ollama server."""
         # Extract model name (remove "ollama/" prefix)
         model = self.model_name.replace("ollama/", "")
-        url = f"{OLLAMA_ENDPOINT}/api/chat"
+        url = f"{OLLAMA_ENDPOINT}/api/generate"
 
         data = {
             "model": model,
-            "messages": [{"role": "user", "content": prompt}],
+            "prompt": prompt,
             "stream": True,
             "options": {
                 "num_predict": max_tokens,
@@ -229,7 +226,7 @@ class LLMGenerator:
         print(f"[LLM] Sending request to Ollama ({model})")
 
         try:
-            with requests.post(url, json=data, stream=True, timeout=(10, 120)) as response:
+            with requests.post(url, json=data, stream=True, timeout=(10, 30)) as response:
                 if response.status_code != 200:
                     raise Exception(f"Ollama error! (err: {response.status_code})")
 
@@ -237,7 +234,7 @@ class LLMGenerator:
                     if line:
                         try:
                             chunk = json.loads(line.decode('utf-8'))
-                            text = chunk.get('message', {}).get('content', '')
+                            text = chunk.get('response', '')
                             if text:
                                 yield text
                             if chunk.get('done', False):
